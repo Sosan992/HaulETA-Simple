@@ -2,7 +2,7 @@
 
 **A lightweight telemetry overlay plugin for Euro Truck Simulator 2 and American Truck Simulator.**
 
-**Version 0.1.9** · see [CHANGELOG.md](CHANGELOG.md) (from 0.1.8 on the plugin uses the same 0.x.y numbers; earlier builds were shown as 1.x, e.g. "HaulETA Simple 1.7" = 0.1.7)
+**Version 0.1.10** · see [CHANGELOG.md](CHANGELOG.md) (from 0.1.8 on the plugin uses the same 0.x.y numbers; earlier builds were shown as 1.x, e.g. "HaulETA Simple 1.7" = 0.1.7)
 
 HaulETA Simple shows the information you need on the road in one compact, modern panel: when you will arrive, how far you have come, the speed limit, your fuel, when you need to rest, the local time and the G-forces your cargo (or your passengers) feel. It reacts to your headlights and indicators with a back-lit edge glow, comes with a dark and a light theme, lets you pull parts of the panel out as separate elements, and speaks six languages.
 
@@ -26,6 +26,8 @@ HaulETA Simple shows the information you need on the road in one compact, modern
 | **Indicator glow** | The left or right side of the panel pulses amber in step with your blinker (both sides for hazard lights). |
 | **Themes** | *Dark (carbon)*: carbon fibre and brushed metal. *Light*: white paper card with soft shadow, violet accents and a black clock pill. |
 | **Detachable elements** | Show the G-meter and/or a route card (from → to, company names, time left) as separate panels anywhere on screen; the main panel gets shorter. |
+| **Show / hide** | Switch the G-meter, the "from → to" part and the time left / ETA on and off one by one; the panel and the route card adapt. |
+| **km/h or mph** | Speed limit and distance left in kilometres or miles. |
 | **Languages** | English (default), Magyar, Русский, Türkçe, Deutsch, Polski. |
 | **TM Real Walk aware** | With the TM Real Walk plugin the panels hide while you walk outside the truck and come back when you sit in it again. |
 | **Smooth & light** | Anti-aliased drawing with per-pixel transparency, animations only while something changes. |
@@ -58,10 +60,19 @@ The panel appears when you start driving and hides while the game is paused or m
 
 ### Settings window (Ctrl+F12)
 
+A minimalist yellow-and-black window, drawn entirely by the plugin. Drag it by its header; close it with ×, **Done** or Esc.
+
+![HaulETA Simple – settings window](docs/settings.png)
+
 - **Transparency** of all panels
 - **Background** – Dark (carbon) or Light
 - **Language** – English, Magyar, Русский, Türkçe, Deutsch, Polski (a new install starts in English)
+- **Units** – Kilometres per hour · km/h, or Miles per hour · mph (speed limit and distance left)
+- **Show** – G-meter; from → to (route card); time left and ETA – each can be switched off
 - **Separate elements** – G-meter as a separate element; route card (from → to, time left) as a separate element
+- **Preview** – the speed limit, speed and distance left in the chosen units, live
+
+With the route card separate, it adapts to what is shown: from → to with the time left, only from → to, only the time left / ETA, or no card at all.
 
 Every panel is always kept inside the game window. Settings are stored in
 `%LOCALAPPDATA%\HaulETA-Simple\settings.ini`:
@@ -75,14 +86,18 @@ saved=1
 ; transparency in percent, 0-80
 [transparency]
 eta=4
-; theme: 0 = dark, 1 = light / language: hu, en, ru, tr, de, pl
+; theme: 0 = dark, 1 = light / language: hu, en, ru, tr, de, pl / units: kmh or mph
 [appearance]
 theme=0
 language=en
-; 1 = shown as a separate element
+units=kmh
+; separate: 1 = shown as a separate element / show: 0 = hidden
 [layout]
 gmeter_separate=0
 route_separate=0
+show_gmeter=1
+show_fromto=1
+show_eta=1
 ; optional: in-game minutes treated as "fully rested" (default 600)
 [fatigue]
 full_minutes=660

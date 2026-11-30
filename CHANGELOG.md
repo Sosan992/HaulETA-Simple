@@ -1,5 +1,13 @@
 # HaulETA Simple changelog
 
+## 0.1.10
+
+- New settings window (Ctrl+F12) in a minimalist yellow-and-black look, drawn entirely by the plugin: black window with a yellow accent bar, capital grey labels, yellow slider, custom drop-downs (the open list marks the chosen entry in yellow with a tick), yellow checkboxes and a yellow "Done" button. Two columns; drag it by its header, close it with ×, Done or Esc. It stays above the panels while open.
+- Units: new drop-down "Kilometres per hour · km/h" / "Miles per hour · mph". With mph the speed-limit sign, its unit label and the distance left (panel and route card) are shown in mph and miles. Saved in settings.ini ([appearance] units = kmh / mph).
+- Show / hide: three new checkboxes under "Show" switch the G-meter, the "from → to" part of the route card and the time left / ETA (route column) on and off, independently of the "Separate elements" choice. The main panel gets shorter by every hidden column; the route card adapts (from → to with time left, only from → to, only time left / ETA, or no card). Saved in settings.ini ([layout] show_gmeter, show_fromto, show_eta).
+- Live preview in the settings window: speed limit, speed and distance left in the chosen units.
+- All new texts are translated into the six languages.
+
 ## 0.1.9
 
 - With the TM Real Walk plugin: every panel (main panel, detached G-meter and route card) hides automatically when the driver gets out of the truck and comes back when he sits in the truck again. HaulETA reads TM Real Walk's `[walker] enter/exit at world` lines from the game's log (game.log.txt) four times a second. Without TM Real Walk nothing changes. In moving mode (Ctrl+F11) the panels stay visible.

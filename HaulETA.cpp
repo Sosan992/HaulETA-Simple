@@ -1,6 +1,8 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <windowsx.h>
+#include <dwmapi.h>
 #include <commctrl.h>
 #include <uxtheme.h>
 #include <shlobj.h>
@@ -28,8 +30,10 @@
 #include <common/scssdk_telemetry_common_channels.h>
 #include <common/scssdk_telemetry_common_configs.h>
 
+#pragma comment(lib, "dwmapi.lib")
+
 namespace {
-constexpr wchar_t kVersionTitle[] = L"HaulETA Simple 0.1.9";
+constexpr wchar_t kVersionTitle[] = L"HaulETA Simple 0.1.10";
 
 // ---------------------------------------------------------------------------
 // Panel layout (pixels). The panel is one layered window; everything is drawn
@@ -190,6 +194,17 @@ struct UiText {
     const wchar_t* routeSeparate;
     const wchar_t* moveHint;
     const wchar_t* settingsTitle;  // caption of the settings window
+    // Units, shown elements, preview (0.1.10)
+    const wchar_t* units;
+    const wchar_t* unitKmhOption;
+    const wchar_t* unitMphOption;
+    const wchar_t* mph;
+    const wchar_t* showTitle;
+    const wchar_t* showGMeter;
+    const wchar_t* showFromTo;
+    const wchar_t* showEta;
+    const wchar_t* preview;
+    const wchar_t* done;
 };
 
 constexpr UiText kTexts[] = {
@@ -200,7 +215,9 @@ constexpr UiText kTexts[] = {
         L"FROM", L"TO", L"No active job", L"arrival ", L"TIME LEFT", L"HRS:MIN",
         L"Window transparency", L"All panels", L"Background", L"Language", L"Dark (carbon)", L"Light",
         L"Separate elements", L"G-meter as a separate element", L"Route separate: from → to, time left",
-        L"Move: Ctrl+F11, then drag with the mouse", L"Settings"},
+        L"Move: Ctrl+F11, then drag with the mouse", L"Settings",
+        L"Units", L"Kilometres per hour · km/h", L"Miles per hour · mph", L"mph",
+        L"Show", L"G-meter", L"From → to (route card)", L"Time left and ETA", L"Preview", L"Done"},
     {L"Magyar",
         L"INDULÁS", L"BECSÜLT ÉRKEZÉS", L"Hátralévő idő: ", L"ÜZEMANYAG", L"FÁRADTSÁG", L"PIHENJ!", L"HELYI IDŐ",
         L"G-ERŐ", L"MAX", L"km/h", L"Várakozás GPS-útvonalra",
@@ -208,7 +225,9 @@ constexpr UiText kTexts[] = {
         L"HONNAN", L"HOVÁ", L"Nincs aktív fuvar", L"érkezés ", L"HÁTRALÉVŐ", L"ÓRA:PERC",
         L"Ablak átlátszósága", L"Minden panel", L"Háttér", L"Nyelv", L"Sötét (karbon)", L"Világos",
         L"Külön elemek", L"G-méter külön elemként", L"Útvonal külön: honnan → hová, hátralévő idő",
-        L"Áthelyezés: Ctrl+F11, majd húzd az egérrel", L"Beállítások"},
+        L"Áthelyezés: Ctrl+F11, majd húzd az egérrel", L"Beállítások",
+        L"Mértékegység", L"Kilométer per óra · km/h", L"Mérföld per óra · mph", L"mph",
+        L"Megjelenítés", L"G-méter", L"Honnan → hová (útvonal-kártya)", L"Hátralévő idő és ETA", L"Előnézet", L"Kész"},
     {L"Русский",
         L"ВЫЕЗД", L"ОЖИД. ПРИБЫТИЕ", L"Осталось: ", L"ТОПЛИВО", L"УСТАЛОСТЬ", L"ОТДЫХ!", L"МЕСТНОЕ ВРЕМЯ",
         L"ПЕРЕГРУЗКА", L"МАКС", L"км/ч", L"Ожидание GPS-маршрута",
@@ -216,7 +235,9 @@ constexpr UiText kTexts[] = {
         L"ОТКУДА", L"КУДА", L"Нет активного заказа", L"прибытие ", L"ОСТАЛОСЬ", L"Ч:МИН",
         L"Прозрачность окна", L"Все панели", L"Фон", L"Язык", L"Тёмный (карбон)", L"Светлый",
         L"Отдельные элементы", L"G-метр отдельным элементом", L"Маршрут отдельно: откуда → куда, остаток времени",
-        L"Перемещение: Ctrl+F11, затем перетащите мышью", L"Настройки"},
+        L"Перемещение: Ctrl+F11, затем перетащите мышью", L"Настройки",
+        L"Единицы", L"Километры в час · км/ч", L"Мили в час · миль/ч", L"миль/ч",
+        L"Показывать", L"G-метр", L"Откуда → куда (карточка маршрута)", L"Остаток времени и ETA", L"Предпросмотр", L"Готово"},
     {L"Türkçe",
         L"KALKIŞ", L"TAHMİNİ VARIŞ", L"Kalan süre: ", L"YAKIT", L"YORGUNLUK", L"MOLA VER!", L"YEREL SAAT",
         L"G-KUVVETİ", L"MAKS", L"km/s", L"GPS rotası bekleniyor",
@@ -224,7 +245,9 @@ constexpr UiText kTexts[] = {
         L"NEREDEN", L"NEREYE", L"Aktif iş yok", L"varış ", L"KALAN", L"SA:DK",
         L"Pencere saydamlığı", L"Tüm paneller", L"Arka plan", L"Dil", L"Koyu (karbon)", L"Açık",
         L"Ayrı öğeler", L"G-metre ayrı öğe olarak", L"Rota ayrı: nereden → nereye, kalan süre",
-        L"Taşıma: Ctrl+F11, ardından fareyle sürükleyin", L"Ayarlar"},
+        L"Taşıma: Ctrl+F11, ardından fareyle sürükleyin", L"Ayarlar",
+        L"Birimler", L"Kilometre/saat · km/s", L"Mil/saat · mph", L"mph",
+        L"Göster", L"G-metre", L"Nereden → nereye (rota kartı)", L"Kalan süre ve ETA", L"Önizleme", L"Tamam"},
     {L"Deutsch",
         L"ABFAHRT", L"ANKUNFT (CA.)", L"Restzeit: ", L"KRAFTSTOFF", L"MÜDIGKEIT", L"PAUSE!", L"ORTSZEIT",
         L"G-KRAFT", L"MAX", L"km/h", L"Warte auf GPS-Route",
@@ -232,7 +255,9 @@ constexpr UiText kTexts[] = {
         L"VON", L"NACH", L"Kein aktiver Auftrag", L"Ankunft ", L"RESTZEIT", L"STD:MIN",
         L"Fenstertransparenz", L"Alle Panels", L"Hintergrund", L"Sprache", L"Dunkel (Carbon)", L"Hell",
         L"Separate Elemente", L"G-Meter als separates Element", L"Route separat: von → nach, Restzeit",
-        L"Verschieben: Strg+F11, dann mit der Maus ziehen", L"Einstellungen"},
+        L"Verschieben: Strg+F11, dann mit der Maus ziehen", L"Einstellungen",
+        L"Einheiten", L"Kilometer pro Stunde · km/h", L"Meilen pro Stunde · mph", L"mph",
+        L"Anzeigen", L"G-Meter", L"Von → nach (Routenkarte)", L"Restzeit und ETA", L"Vorschau", L"Fertig"},
     {L"Polski",
         L"WYJAZD", L"SZAC. PRZYJAZD", L"Pozostały czas: ", L"PALIWO", L"ZMĘCZENIE", L"ODPOCZNIJ!", L"CZAS LOKALNY",
         L"SIŁA G", L"MAKS", L"km/h", L"Oczekiwanie na trasę GPS",
@@ -240,13 +265,22 @@ constexpr UiText kTexts[] = {
         L"SKĄD", L"DOKĄD", L"Brak aktywnego zlecenia", L"przyjazd ", L"POZOSTAŁO", L"GODZ:MIN",
         L"Przezroczystość okna", L"Wszystkie panele", L"Tło", L"Język", L"Ciemny (karbon)", L"Jasny",
         L"Osobne elementy", L"G-metr jako osobny element", L"Trasa osobno: skąd → dokąd, pozostały czas",
-        L"Przenoszenie: Ctrl+F11, potem przeciągnij myszą", L"Ustawienia"},
+        L"Przenoszenie: Ctrl+F11, potem przeciągnij myszą", L"Ustawienia",
+        L"Jednostki", L"Kilometry na godzinę · km/h", L"Mile na godzinę · mph", L"mph",
+        L"Pokaż", L"G-metr", L"Skąd → dokąd (karta trasy)", L"Pozostały czas i ETA", L"Podgląd", L"Gotowe"},
 };
 constexpr int kLanguageCount = static_cast<int>(sizeof(kTexts) / sizeof(kTexts[0]));
 constexpr const wchar_t* kLanguageCodes[] = {L"en", L"hu", L"ru", L"tr", L"de", L"pl"};  // settings.ini values
 static_assert(sizeof(kLanguageCodes) / sizeof(kLanguageCodes[0]) == sizeof(kTexts) / sizeof(kTexts[0]), "one code per language");
 int g_language = 0;                    // index into kTexts (0 = English, the default for a new install)
 const UiText* g_txt = &kTexts[0];
+
+// Units (Ctrl+F12 drop-down): km/h and km, or mph and miles. Window thread only.
+bool g_useMph = false;
+double SpeedInUnits(double metresPerSecond) { return metresPerSecond * (g_useMph ? 2.2369362921 : 3.6); }
+double DistanceInUnits(double metres) { return metres / (g_useMph ? 1609.344 : 1000.0); }
+const wchar_t* SpeedUnitText() { return g_useMph ? g_txt->mph : g_txt->kmh; }
+const wchar_t* DistanceUnitText() { return g_useMph ? L"mi" : L"km"; }
 constexpr Rgb kGood{88, 214, 140};
 constexpr Rgb kCaution{255, 184, 64};
 constexpr Rgb kWarning{255, 84, 84};
@@ -257,8 +291,8 @@ constexpr UINT kMoveHotkeyId = 1;
 constexpr UINT kOpacityHotkeyId = 2;
 constexpr int kMaxTransparency = 80;
 constexpr int kDefaultTransparency = 4;
-constexpr int kOpacityMenuWidth = 380;
-constexpr int kOpacityMenuHeight = 318;
+constexpr int kOpacityMenuWidth = 760;   // settings window, two columns
+constexpr int kOpacityMenuHeight = 620;
 // Default number of in-game minutes treated as "fully rested". If the game
 // reports a larger value it is used instead; settings.ini can override it.
 constexpr int kRestStateFullMinutes = 600;
@@ -332,7 +366,6 @@ scs_log_t g_log = nullptr; // only used on the game thread
 std::thread g_windowThread;
 std::atomic<HWND> g_window{nullptr};
 HWND g_opacityMenu = nullptr;
-HWND g_opacitySlider = nullptr;
 HINSTANCE g_module = nullptr;
 HWND g_gameWindow = nullptr;
 bool g_dragMode = false;
@@ -346,18 +379,18 @@ WindowPosition g_gPosition{0, 0, false};       // detached G-meter
 WindowPosition g_routePosition{0, 0, false};   // detached route card
 bool g_gmeterSeparate = false;
 bool g_routeSeparate = false;
+// Which elements are shown at all (Ctrl+F12 "Show"): the G-meter, the "from -> to" part of the route
+// card and the time left / ETA (the route column of the panel, the time-left part of the route card).
+bool g_showGMeter = true;
+bool g_showFromTo = true;
+bool g_showEta = true;
 HWND g_gWindow = nullptr;
 HWND g_routeWindow = nullptr;
-HWND g_gCheck = nullptr;
-HWND g_routeCheck = nullptr;
-HWND g_themeCombo = nullptr;
-HWND g_languageCombo = nullptr;
-HBRUSH g_menuBrush = nullptr;
-constexpr COLORREF kMenuBackground = RGB(20, 24, 28);
-constexpr int kGCheckId = 11;
-constexpr int kRouteCheckId = 12;
-constexpr int kThemeComboId = 13;
-constexpr int kLanguageComboId = 14;
+
+bool GMeterInPanel() { return g_showGMeter && !g_gmeterSeparate; }
+bool GMeterCardShown() { return g_showGMeter && g_gmeterSeparate; }
+bool EtaInPanel() { return g_showEta && !g_routeSeparate; }
+bool RouteCardShown() { return g_routeSeparate && (g_showFromTo || g_showEta); }
 
 struct Fonts {
     HFONT label = nullptr;       // column headings
@@ -377,6 +410,9 @@ struct Fonts {
     HFONT menuTitle = nullptr;
     HFONT menuLabel = nullptr;
     HFONT menuValue = nullptr;
+    HFONT menuSmall = nullptr;   // settings: capital labels, badge
+    HFONT menuHint = nullptr;    // settings: version, hint, units
+    HFONT menuBig = nullptr;     // settings: preview numbers
 } g_fonts;
 
 long long SteadyMillis() {
@@ -420,6 +456,12 @@ void LoadSettings() {
     g_routePosition = readPosition(L"routecard");
     g_gmeterSeparate = GetPrivateProfileIntW(L"layout", L"gmeter_separate", 0, file) != 0;
     g_routeSeparate = GetPrivateProfileIntW(L"layout", L"route_separate", 0, file) != 0;
+    g_showGMeter = GetPrivateProfileIntW(L"layout", L"show_gmeter", 1, file) != 0;
+    g_showFromTo = GetPrivateProfileIntW(L"layout", L"show_fromto", 1, file) != 0;
+    g_showEta = GetPrivateProfileIntW(L"layout", L"show_eta", 1, file) != 0;
+    wchar_t units[16]{};
+    GetPrivateProfileStringW(L"appearance", L"units", L"kmh", units, _countof(units), file);
+    g_useMph = _wcsicmp(units, L"mph") == 0;
     g_pal = GetPrivateProfileIntW(L"appearance", L"theme", 0, file) == 1 ? kLightPalette : kDarkPalette;
     wchar_t code[16]{};
     // No language saved yet (first install) or an unknown code: English.
@@ -449,8 +491,8 @@ void SavePosition(HWND window, const wchar_t* section, WindowPosition& position)
 // Saves the positions of all windows that are currently shown (after moving them with Ctrl+F11).
 void SaveAllPositions() {
     if (HWND main = g_window.load()) SavePosition(main, L"simple", g_position);
-    if (g_gmeterSeparate && g_gWindow && IsWindowVisible(g_gWindow)) SavePosition(g_gWindow, L"gmeter", g_gPosition);
-    if (g_routeSeparate && g_routeWindow && IsWindowVisible(g_routeWindow)) SavePosition(g_routeWindow, L"routecard", g_routePosition);
+    if (GMeterCardShown() && g_gWindow && IsWindowVisible(g_gWindow)) SavePosition(g_gWindow, L"gmeter", g_gPosition);
+    if (RouteCardShown() && g_routeWindow && IsWindowVisible(g_routeWindow)) SavePosition(g_routeWindow, L"routecard", g_routePosition);
 }
 
 void SaveLayout() {
@@ -458,6 +500,15 @@ void SaveLayout() {
     if (path.empty()) return;
     WritePrivateProfileStringW(L"layout", L"gmeter_separate", g_gmeterSeparate ? L"1" : L"0", path.c_str());
     WritePrivateProfileStringW(L"layout", L"route_separate", g_routeSeparate ? L"1" : L"0", path.c_str());
+    WritePrivateProfileStringW(L"layout", L"show_gmeter", g_showGMeter ? L"1" : L"0", path.c_str());
+    WritePrivateProfileStringW(L"layout", L"show_fromto", g_showFromTo ? L"1" : L"0", path.c_str());
+    WritePrivateProfileStringW(L"layout", L"show_eta", g_showEta ? L"1" : L"0", path.c_str());
+}
+
+void SaveUnits() {
+    const auto path = SettingsPath();
+    if (path.empty()) return;
+    WritePrivateProfileStringW(L"appearance", L"units", g_useMph ? L"mph" : L"kmh", path.c_str());
 }
 
 void SaveTheme() {
@@ -770,12 +821,16 @@ void CreateFonts() {
     g_fonts.menuTitle = MakeFont(20, true);
     g_fonts.menuLabel = MakeFont(16, false);
     g_fonts.menuValue = MakeFont(16, true);
+    g_fonts.menuSmall = MakeFont(13, true);
+    g_fonts.menuHint = MakeFont(14, false);
+    g_fonts.menuBig = MakeFont(30, true);
 }
 
 void DestroyFonts() {
     HFONT* all[] = {&g_fonts.label, &g_fonts.value, &g_fonts.footer, &g_fonts.smallLabel,
         &g_fonts.unit, &g_fonts.gauge, &g_fonts.gaugeHalf, &g_fonts.limit, &g_fonts.limitWide, &g_fonts.restTime,
-        &g_fonts.clock, &g_fonts.routeCity, &g_fonts.routeCompany, &g_fonts.routeTime, &g_fonts.menuTitle, &g_fonts.menuLabel, &g_fonts.menuValue};
+        &g_fonts.clock, &g_fonts.routeCity, &g_fonts.routeCompany, &g_fonts.routeTime, &g_fonts.menuTitle, &g_fonts.menuLabel, &g_fonts.menuValue,
+        &g_fonts.menuSmall, &g_fonts.menuHint, &g_fonts.menuBig};
     for (HFONT* font : all) {
         if (*font) DeleteObject(*font);
         *font = nullptr;
@@ -1136,10 +1191,19 @@ void BuildSurface(Surface& s, int width, int height) {
     s.columns.assign(s.windowWidth, GlowColumn{});
 }
 
-// Width of the main panel: the full panel minus the columns that are shown as separate cards.
+// Width of the main panel: the full panel minus the columns that are hidden or shown as separate cards.
 int MainPanelWidth() {
-    const int right = g_gmeterSeparate ? kDividerClock : kPanelWidth;
-    return g_routeSeparate ? kDividerSpeed + (right - kDividerRoute) : right;
+    const int right = GMeterInPanel() ? kPanelWidth : kDividerClock;
+    return EtaInPanel() ? right : kDividerSpeed + (right - kDividerRoute);
+}
+
+// Route card: "from -> to" with the time left (400 px), only "from -> to" (314 px), or only the
+// time left / ETA (the route column of the panel, 294 px).
+constexpr int kEtaCardLeft = kDividerSpeed + 2;
+int RouteCardWidth() {
+    if (g_showFromTo && g_showEta) return kRouteCardWidth;
+    if (g_showFromTo) return kRouteCardDivider;
+    return kDividerRoute - kEtaCardLeft;
 }
 
 void LoadPanelAssets() {
@@ -1158,7 +1222,7 @@ void LoadPanelAssets() {
     g_routeBackground = BuildBackground(kRouteCardWidth);
     BuildSurface(g_mainSurface, MainPanelWidth(), kPanelHeight);
     BuildSurface(g_gSurface, kGCardWidth, kPanelHeight);
-    BuildSurface(g_routeSurface, kRouteCardWidth, kPanelHeight);
+    BuildSurface(g_routeSurface, RouteCardWidth(), kPanelHeight);
 }
 
 bool EnsureCanvas() {
@@ -1335,7 +1399,7 @@ void DrawSpeedLimitSign(HDC dc, int x, int y, int size) {
         [=](double, double py) { return Mix(Rgb{252, 252, 250}, Rgb{226, 230, 232}, (py - (cy - inner)) / (2 * inner)); });
 
     const long limitKmh = g_hasSpeedLimit.load() ?
-        std::lround(static_cast<double>(g_speedLimitMps.load()) * 3.6) : 0;
+        std::lround(SpeedInUnits(static_cast<double>(g_speedLimitMps.load()))) : 0;  // km/h or mph
     wchar_t limitText[16] = L"--";
     if (limitKmh > 0) _snwprintf_s(limitText, _countof(limitText), _TRUNCATE, L"%ld", limitKmh);
     const int icx = static_cast<int>(cx), icy = static_cast<int>(cy);
@@ -1691,11 +1755,12 @@ RouteValues ComputeRouteValues() {
     v.completed = g_tripCompleted.load();
     if (g_tripStarted.load() || v.completed)
         v.departure = ClockTimeText(static_cast<std::time_t>(g_routeStartedEpoch.load()));
-    wchar_t distanceText[32] = L"-- km";
+    wchar_t distanceText[32]{};
+    _snwprintf_s(distanceText, _countof(distanceText), _TRUNCATE, L"-- %s", DistanceUnitText());
     if (v.completed) {
         v.arrival = ClockTimeText(static_cast<std::time_t>(g_tripCompletedEpoch.load()));
         v.remaining = L"00:00";
-        wcscpy_s(distanceText, L"0.0 km");
+        _snwprintf_s(distanceText, _countof(distanceText), _TRUNCATE, L"0.0 %s", DistanceUnitText());
         v.progress = 1.0;
     } else if (v.active) {
         const double eta = EstimateRemainingRealSeconds();
@@ -1705,7 +1770,7 @@ RouteValues ComputeRouteValues() {
             v.remaining = DurationText(eta);
         }
         const double distance = g_distanceMeters.load();
-        _snwprintf_s(distanceText, _countof(distanceText), _TRUNCATE, L"%.1f km", distance / 1000.0);
+        _snwprintf_s(distanceText, _countof(distanceText), _TRUNCATE, L"%.1f %s", DistanceInUnits(distance), DistanceUnitText());
         const double initial = g_initialDistance.load();
         if (initial > 0.0) v.progress = std::clamp(1.0 - distance / initial, 0.0, 1.0);
     }
@@ -1735,7 +1800,7 @@ void RenderPanel() {
     DrawGMeterDial(dc);
 
     // ... then the GDI text on top ...
-    DrawTextIn(dc, g_fonts.unit, Ref(g_pal.textLabel), g_txt->kmh, RECT{4, 68, kDividerSpeed - 4, 90}, DT_CENTER);
+    DrawTextIn(dc, g_fonts.unit, Ref(g_pal.textLabel), SpeedUnitText(), RECT{4, 68, kDividerSpeed - 4, 90}, DT_CENTER);
 
     DrawHeading(dc, g_fonts.label, g_txt->departure, RECT{kRouteLeft, 6, kArrivalLeft - 6, 24}, DT_LEFT);
     DrawHeading(dc, g_fonts.label, g_txt->estimatedArrival, RECT{kArrivalLeft, 6, kRouteRight, 24}, DT_LEFT);
@@ -1766,34 +1831,41 @@ void RenderRouteCard() {
     const RouteValues route = ComputeRouteValues();
     const JobInfo job = ReadJob();
     constexpr int left = 16, middle = 160, right = kRouteCardDivider - 12;
+    // Without the time left / ETA the card keeps only "from -> to", centred vertically.
+    const bool eta = g_showEta;
+    const int dy = eta ? 0 : 14;
 
-    DrawDividerAt(kRouteCardDivider);
-    DrawProgressBar(left + 1.5, right - 1.5, kProgressY, route.progress);
+    if (eta) {
+        DrawDividerAt(kRouteCardDivider);
+        DrawProgressBar(left + 1.5, right - 1.5, kProgressY, route.progress);
+    }
 
-    DrawHeading(dc, g_fonts.label, g_txt->from, RECT{left, 6, middle - 8, 24}, DT_LEFT);
-    DrawHeading(dc, g_fonts.label, g_txt->to, RECT{middle, 6, right, 24}, DT_LEFT);
+    DrawHeading(dc, g_fonts.label, g_txt->from, RECT{left, 6 + dy, middle - 8, 24 + dy}, DT_LEFT);
+    DrawHeading(dc, g_fonts.label, g_txt->to, RECT{middle, 6 + dy, right, 24 + dy}, DT_LEFT);
     if (job.active) {
         const std::wstring from = job.sourceCity.empty() ? L"—" : job.sourceCity;
         const std::wstring to = job.destinationCity.empty() ? L"—" : job.destinationCity;
-        DrawTextIn(dc, g_fonts.routeCity, Ref(g_pal.textValue), from.c_str(), RECT{left, 22, middle - 18, 48}, DT_LEFT | DT_END_ELLIPSIS);
-        DrawTextIn(dc, g_fonts.routeCity, Ref(g_pal.textLabel), L"›", RECT{middle - 18, 22, middle - 2, 48}, DT_CENTER);
-        DrawTextIn(dc, g_fonts.routeCity, Ref(g_pal.accent), to.c_str(), RECT{middle, 22, right, 48}, DT_LEFT | DT_END_ELLIPSIS);
-        DrawTextIn(dc, g_fonts.routeCompany, Ref(g_pal.textSoft), job.sourceCompany.c_str(), RECT{left, 47, middle - 18, 63}, DT_LEFT | DT_END_ELLIPSIS);
-        DrawTextIn(dc, g_fonts.routeCompany, Ref(g_pal.textSoft), job.destinationCompany.c_str(), RECT{middle, 47, right, 63}, DT_LEFT | DT_END_ELLIPSIS);
+        DrawTextIn(dc, g_fonts.routeCity, Ref(g_pal.textValue), from.c_str(), RECT{left, 22 + dy, middle - 18, 48 + dy}, DT_LEFT | DT_END_ELLIPSIS);
+        DrawTextIn(dc, g_fonts.routeCity, Ref(g_pal.textLabel), L"›", RECT{middle - 18, 22 + dy, middle - 2, 48 + dy}, DT_CENTER);
+        DrawTextIn(dc, g_fonts.routeCity, Ref(g_pal.accent), to.c_str(), RECT{middle, 22 + dy, right, 48 + dy}, DT_LEFT | DT_END_ELLIPSIS);
+        DrawTextIn(dc, g_fonts.routeCompany, Ref(g_pal.textSoft), job.sourceCompany.c_str(), RECT{left, 47 + dy, middle - 18, 63 + dy}, DT_LEFT | DT_END_ELLIPSIS);
+        DrawTextIn(dc, g_fonts.routeCompany, Ref(g_pal.textSoft), job.destinationCompany.c_str(), RECT{middle, 47 + dy, right, 63 + dy}, DT_LEFT | DT_END_ELLIPSIS);
     } else {
-        DrawTextIn(dc, g_fonts.routeCity, Ref(g_pal.textLabel), L"—", RECT{left, 22, middle - 18, 48}, DT_LEFT);
-        DrawTextIn(dc, g_fonts.routeCity, Ref(g_pal.textLabel), L"—", RECT{middle, 22, right, 48}, DT_LEFT);
-        DrawTextIn(dc, g_fonts.routeCompany, Ref(g_pal.textSoft), g_txt->noJob, RECT{left, 47, right, 63}, DT_LEFT | DT_END_ELLIPSIS);
+        DrawTextIn(dc, g_fonts.routeCity, Ref(g_pal.textLabel), L"—", RECT{left, 22 + dy, middle - 18, 48 + dy}, DT_LEFT);
+        DrawTextIn(dc, g_fonts.routeCity, Ref(g_pal.textLabel), L"—", RECT{middle, 22 + dy, right, 48 + dy}, DT_LEFT);
+        DrawTextIn(dc, g_fonts.routeCompany, Ref(g_pal.textSoft), g_txt->noJob, RECT{left, 47 + dy, right, 63 + dy}, DT_LEFT | DT_END_ELLIPSIS);
     }
-    std::wstring footer = route.active || route.completed ?
-        route.distance + L"  ·  " + g_txt->arrivalPrefix + route.arrival : IdleFooterText();
-    DrawTextIn(dc, g_fonts.footer, Ref(g_pal.textSoft), footer.c_str(), RECT{left, 72, right, 96}, DT_LEFT | DT_END_ELLIPSIS);
+    if (eta) {
+        std::wstring footer = route.active || route.completed ?
+            route.distance + L"  ·  " + g_txt->arrivalPrefix + route.arrival : IdleFooterText();
+        DrawTextIn(dc, g_fonts.footer, Ref(g_pal.textSoft), footer.c_str(), RECT{left, 72, right, 96}, DT_LEFT | DT_END_ELLIPSIS);
 
-    // Time left, large, on the right.
-    DrawHeading(dc, g_fonts.smallLabel, g_txt->timeLeft, RECT{kRouteCardDivider + 4, 6, kRouteCardWidth - 6, 24}, DT_CENTER);
-    DrawTextIn(dc, g_fonts.routeTime, Ref(route.active || route.completed ? g_pal.textValue : g_pal.textLabel), route.remaining.c_str(),
-        RECT{kRouteCardDivider + 2, 26, kRouteCardWidth - 4, 64}, DT_CENTER);
-    DrawHeading(dc, g_fonts.smallLabel, g_txt->hoursMinutes, RECT{kRouteCardDivider + 4, 66, kRouteCardWidth - 6, 82}, DT_CENTER);
+        // Time left, large, on the right.
+        DrawHeading(dc, g_fonts.smallLabel, g_txt->timeLeft, RECT{kRouteCardDivider + 4, 6, kRouteCardWidth - 6, 24}, DT_CENTER);
+        DrawTextIn(dc, g_fonts.routeTime, Ref(route.active || route.completed ? g_pal.textValue : g_pal.textLabel), route.remaining.c_str(),
+            RECT{kRouteCardDivider + 2, 26, kRouteCardWidth - 4, 64}, DT_CENTER);
+        DrawHeading(dc, g_fonts.smallLabel, g_txt->hoursMinutes, RECT{kRouteCardDivider + 4, 66, kRouteCardWidth - 6, 82}, DT_CENTER);
+    }
     GdiFlush();
     g_routeBase.assign(g_routeCanvas.pixels, g_routeCanvas.pixels + static_cast<size_t>(kRouteCardWidth) * kPanelHeight);
 }
@@ -1806,10 +1878,10 @@ void CopyColumns(Surface& s, int x0, int x1, int to) {
             s.panel.begin() + static_cast<size_t>(y) * s.width + to);
 }
 
-// Main panel = the full panel without the detached columns (route: 72..368, G-meter: 672..788).
+// Main panel = the full panel without the hidden or detached columns (route: 72..368, G-meter: 672..788).
 void AssembleMainPanel() {
-    const int right = g_gmeterSeparate ? kDividerClock : kPanelWidth;
-    if (g_routeSeparate) {
+    const int right = GMeterInPanel() ? kPanelWidth : kDividerClock;
+    if (!EtaInPanel()) {
         CopyColumns(g_mainSurface, 0, kDividerSpeed, 0);
         CopyColumns(g_mainSurface, kDividerRoute, right, kDividerSpeed);
     } else {
@@ -1917,13 +1989,22 @@ void PresentAll(bool rebuild, bool gMeterOnly) {
         AssembleMainPanel();
         ShowSurface(g_mainSurface, g_window.load());
     }
-    if (g_gmeterSeparate) {
+    if (GMeterCardShown()) {
         CopyColumns(g_gSurface, kGCardLeft, kPanelWidth, 0);
         ShowSurface(g_gSurface, g_gWindow);
     }
-    if (g_routeSeparate && !gMeterOnly) {
-        if (rebuild || g_routeBase.empty()) RenderRouteCard();
-        std::copy(g_routeBase.begin(), g_routeBase.end(), g_routeSurface.panel.begin());
+    if (RouteCardShown() && !gMeterOnly && g_routeSurface.width == RouteCardWidth()) {
+        if (!g_showFromTo) {
+            // Only the time left / ETA: the route column of the panel.
+            CopyColumns(g_routeSurface, kEtaCardLeft, kDividerRoute, 0);
+        } else {
+            if (rebuild || g_routeBase.empty()) RenderRouteCard();
+            const int w = g_routeSurface.width;  // the card may be narrower than the rendered one
+            for (int y = 0; y < kPanelHeight; ++y)
+                std::copy(g_routeBase.begin() + static_cast<size_t>(y) * kRouteCardWidth,
+                    g_routeBase.begin() + static_cast<size_t>(y) * kRouteCardWidth + w,
+                    g_routeSurface.panel.begin() + static_cast<size_t>(y) * w);
+        }
         ShowSurface(g_routeSurface, g_routeWindow);
     }
 }
@@ -2129,12 +2210,12 @@ void RefreshOverlayState(bool force = false) {
     const int cardY = mainY - kPanelHeight - kCardGap;
     const int routeX = g_routePosition.saved ? g_routePosition.x : mainX;
     const int routeY = g_routePosition.saved ? g_routePosition.y : cardY;
-    const int gDefaultX = g_routeSeparate && !g_routePosition.saved ? routeX + kRouteCardWidth + kCardGap
+    const int gDefaultX = RouteCardShown() && !g_routePosition.saved ? routeX + g_routeSurface.width + kCardGap
         : mainX + g_mainSurface.width - kGCardWidth;
-    PlaceWindow(g_routeWindow, g_routeSurface, routeX, routeY, place, show && g_routeSeparate, left, top, clientWidth, clientHeight);
+    PlaceWindow(g_routeWindow, g_routeSurface, routeX, routeY, place, show && RouteCardShown(), left, top, clientWidth, clientHeight);
     PlaceWindow(g_gWindow, g_gSurface,
         g_gPosition.saved ? g_gPosition.x : gDefaultX,
-        g_gPosition.saved ? g_gPosition.y : cardY, place, show && g_gmeterSeparate, left, top, clientWidth, clientHeight);
+        g_gPosition.saved ? g_gPosition.y : cardY, place, show && GMeterCardShown(), left, top, clientWidth, clientHeight);
 }
 
 void SetWindowMovable(bool movable) {
@@ -2151,9 +2232,11 @@ void SetWindowMovable(bool movable) {
     if (!movable) SaveAllPositions();
 }
 
-// Applies a changed choice of detached elements: resizes the main panel and shows / hides the cards.
+// Applies a changed choice of shown / detached elements: resizes the panels and shows / hides the cards.
 void ApplyLayout() {
     BuildSurface(g_mainSurface, MainPanelWidth(), kPanelHeight);
+    BuildSurface(g_routeSurface, RouteCardWidth(), kPanelHeight);
+    g_routeBase.clear();
     RefreshOverlayState(true);
     PresentAll();
 }
@@ -2169,156 +2252,449 @@ void ApplyTheme(bool light) {
 }
 
 // ---------------------------------------------------------------------------
-// Settings window (Ctrl+F12): transparency and the detachable elements
+// Settings window (Ctrl+F12): minimalist yellow / black, drawn entirely by the plugin.
+// Left column: transparency, background, language and units. Right column: which elements are
+// shown, which are separate cards, and a live preview of the speed and distance in the chosen units.
 // ---------------------------------------------------------------------------
-void DrawOpacityMenu(HDC dc, const RECT& client) {
-    HBRUSH background = CreateSolidBrush(kMenuBackground);
-    FillRect(dc, &client, background);
-    DeleteObject(background);
-    RECT accentBar{0, 0, client.right, 3};
-    HBRUSH accent = CreateSolidBrush(Ref(kDarkPalette.accent));
-    FillRect(dc, &accentBar, accent);
-    DeleteObject(accent);
-    RECT separator{16, 172, client.right - 16, 173};
-    HBRUSH line = CreateSolidBrush(RGB(52, 60, 68));
-    FillRect(dc, &separator, line);
-    DeleteObject(line);
-    SetBkMode(dc, TRANSPARENT);
-    DrawTextIn(dc, g_fonts.menuTitle, Ref(kDarkPalette.textValue), g_txt->transparencyTitle, RECT{16, 12, client.right - 16, 40}, DT_LEFT | DT_END_ELLIPSIS);
-    DrawTextIn(dc, g_fonts.menuLabel, Ref(kDarkPalette.textSoft), g_txt->allPanels, RECT{16, 56, 150, 82}, DT_LEFT | DT_END_ELLIPSIS);
-    wchar_t amount[16]{};
-    _snwprintf_s(amount, _countof(amount), _TRUNCATE, L"%d%%", g_transparency);
-    DrawTextIn(dc, g_fonts.menuValue, Ref(kDarkPalette.accent), amount, RECT{client.right - 60, 56, client.right - 14, 82}, DT_RIGHT);
-    DrawTextIn(dc, g_fonts.menuLabel, Ref(kDarkPalette.textSoft), g_txt->background, RECT{16, 98, 150, 124}, DT_LEFT | DT_END_ELLIPSIS);
-    DrawTextIn(dc, g_fonts.menuLabel, Ref(kDarkPalette.textSoft), g_txt->language, RECT{16, 134, 150, 160}, DT_LEFT | DT_END_ELLIPSIS);
-    DrawTextIn(dc, g_fonts.menuTitle, Ref(kDarkPalette.textValue), g_txt->separateTitle, RECT{16, 180, client.right - 16, 206}, DT_LEFT | DT_END_ELLIPSIS);
-    DrawTextIn(dc, g_fonts.menuLabel, Ref(kDarkPalette.textLabel), g_txt->moveHint,
-        RECT{16, kOpacityMenuHeight - 34, client.right - 16, kOpacityMenuHeight - 10}, DT_LEFT | DT_END_ELLIPSIS);
+constexpr Rgb kMenuGround{20, 20, 20};     // window
+constexpr Rgb kMenuField{14, 14, 14};      // drop-downs, tiles
+constexpr Rgb kMenuLine{42, 42, 42};       // separators, tile frames
+constexpr Rgb kMenuBorder{58, 58, 58};     // drop-down frame, slider track
+constexpr Rgb kMenuHover{34, 34, 34};
+constexpr Rgb kMenuYellow{255, 212, 0};
+constexpr Rgb kMenuYellowHot{255, 226, 77};
+constexpr Rgb kMenuText{242, 242, 242};
+constexpr Rgb kMenuMuted{163, 163, 163};
+constexpr Rgb kMenuInk{10, 10, 10};
+constexpr int kMenuPad = 24;
+constexpr int kMenuColumnWidth = 340;
+constexpr int kMenuRightX = kOpacityMenuWidth - kMenuPad - kMenuColumnWidth;
+constexpr int kMenuHeaderHeight = 72;
+constexpr int kMenuFooterTop = 548;
+constexpr int kMenuOptionStep = 42;
+
+enum MenuFieldId { kFieldTheme, kFieldLanguage, kFieldUnits, kFieldCount };
+enum MenuCheckId { kCheckShowG, kCheckShowFromTo, kCheckShowEta, kCheckSeparateG, kCheckSeparateRoute, kCheckCount };
+constexpr int kHitNone = -1, kHitClose = 0, kHitSlider = 1, kHitDone = 2, kHitList = 3;
+constexpr int kHitField = 10, kHitCheck = 20, kHitOption = 100;
+
+Canvas g_menuCanvas;
+int g_menuOpen = -1;         // open drop-down (MenuFieldId) or -1
+int g_menuHot = kHitNone;    // element under the mouse
+bool g_menuSliding = false;  // the transparency slider is being dragged
+bool g_menuTracking = false; // TrackMouseEvent is armed
+
+bool InRect(const RECT& r, int x, int y) { return x >= r.left && x < r.right && y >= r.top && y < r.bottom; }
+RECT MenuCloseRect() { return {kOpacityMenuWidth - 64, 14, kOpacityMenuWidth - 20, 58}; }
+RECT MenuBadgeRect() { return {kOpacityMenuWidth - 76 - 96, 24, kOpacityMenuWidth - 76, 48}; }
+RECT MenuSliderRect() { return {kMenuPad, 116, kMenuPad + kMenuColumnWidth, 148}; }
+RECT MenuFieldRect(int f) { const int top = 190 + 92 * f; return {kMenuPad, top, kMenuPad + kMenuColumnWidth, top + 48}; }
+RECT MenuCheckRect(int c) {
+    const int top = c < kCheckSeparateG ? 114 + 44 * c : 288 + 44 * (c - kCheckSeparateG);
+    return {kMenuRightX, top, kMenuRightX + kMenuColumnWidth, top + 44};
+}
+RECT MenuDoneRect() { return {kOpacityMenuWidth - kMenuPad - 120, kMenuFooterTop + 14, kOpacityMenuWidth - kMenuPad, kMenuFooterTop + 58}; }
+int MenuOptionCount(int f) { return f == kFieldLanguage ? kLanguageCount : 2; }
+RECT MenuListRect(int f) {
+    const RECT box = MenuFieldRect(f);
+    return {box.left, box.bottom + 6, box.right, box.bottom + 6 + 12 + MenuOptionCount(f) * kMenuOptionStep - 2};
+}
+RECT MenuOptionRect(int f, int i) {
+    const RECT list = MenuListRect(f);
+    const int top = list.top + 6 + i * kMenuOptionStep;
+    return {list.left + 6, top, list.right - 6, top + kMenuOptionStep - 2};
+}
+const wchar_t* MenuFieldLabel(int f) {
+    return f == kFieldTheme ? g_txt->background : f == kFieldLanguage ? g_txt->language : g_txt->units;
+}
+const wchar_t* MenuOptionText(int f, int i) {
+    if (f == kFieldTheme) return i ? g_txt->themeLight : g_txt->themeDark;
+    if (f == kFieldLanguage) return kTexts[i].languageName;
+    return i ? g_txt->unitMphOption : g_txt->unitKmhOption;
+}
+int MenuSelected(int f) {
+    return f == kFieldTheme ? (g_pal.light ? 1 : 0) : f == kFieldLanguage ? g_language : (g_useMph ? 1 : 0);
+}
+bool* MenuCheckFlag(int c) {
+    switch (c) {
+    case kCheckShowG: return &g_showGMeter;
+    case kCheckShowFromTo: return &g_showFromTo;
+    case kCheckShowEta: return &g_showEta;
+    case kCheckSeparateG: return &g_gmeterSeparate;
+    default: return &g_routeSeparate;
+    }
+}
+const wchar_t* MenuCheckText(int c) {
+    switch (c) {
+    case kCheckShowG: return g_txt->showGMeter;
+    case kCheckShowFromTo: return g_txt->showFromTo;
+    case kCheckShowEta: return g_txt->showEta;
+    case kCheckSeparateG: return g_txt->gMeterSeparate;
+    default: return g_txt->routeSeparate;
+    }
 }
 
-// Fills the theme drop-down in the current language, keeping the current choice selected.
-void FillThemeCombo() {
-    if (!g_themeCombo) return;
-    SendMessageW(g_themeCombo, CB_RESETCONTENT, 0, 0);
-    SendMessageW(g_themeCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(g_txt->themeDark));
-    SendMessageW(g_themeCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(g_txt->themeLight));
-    SendMessageW(g_themeCombo, CB_SETCURSEL, g_pal.light ? 1 : 0, 0);
+int MenuHitTest(int x, int y) {
+    if (g_menuOpen >= 0 && InRect(MenuListRect(g_menuOpen), x, y)) {
+        for (int i = 0; i < MenuOptionCount(g_menuOpen); ++i)
+            if (InRect(MenuOptionRect(g_menuOpen, i), x, y)) return kHitOption + i;
+        return kHitList;
+    }
+    if (InRect(MenuCloseRect(), x, y)) return kHitClose;
+    if (InRect(MenuSliderRect(), x, y)) return kHitSlider;
+    for (int f = 0; f < kFieldCount; ++f)
+        if (InRect(MenuFieldRect(f), x, y)) return kHitField + f;
+    for (int c = 0; c < kCheckCount; ++c)
+        if (InRect(MenuCheckRect(c), x, y)) return kHitCheck + c;
+    if (InRect(MenuDoneRect(), x, y)) return kHitDone;
+    return kHitNone;
+}
+
+// Capital letters with the casing rules of the chosen language (e.g. Turkish dotted İ).
+std::wstring MenuUpper(const wchar_t* text) {
+    const wchar_t* locale = kLanguageCodes[g_language];
+    constexpr DWORD flags = LCMAP_UPPERCASE | LCMAP_LINGUISTIC_CASING;
+    const int n = LCMapStringEx(locale, flags, text, -1, nullptr, 0, nullptr, nullptr, 0);
+    if (n <= 0) return text;
+    std::wstring out(static_cast<size_t>(n), L'\0');
+    LCMapStringEx(locale, flags, text, -1, &out[0], n, nullptr, nullptr, 0);
+    while (!out.empty() && out.back() == L'\0') out.pop_back();
+    return out;
+}
+
+void MenuFill(double l, double t, double r, double b, double radius, Rgb c, double alpha = 1.0) {
+    FillShape(l - 1, t - 1, r + 1, b + 1,
+        [=](double px, double py) { return SdRoundRect(px, py, l, t, r, b, radius); }, Solid(c), alpha);
+}
+void MenuFill(const RECT& r, double radius, Rgb c) { MenuFill(r.left, r.top, r.right, r.bottom, radius, c); }
+void MenuBox(const RECT& r, double radius, Rgb border, Rgb fill) {
+    MenuFill(r, radius, border);
+    MenuFill(r.left + 1.0, r.top + 1.0, r.right - 1.0, r.bottom - 1.0, radius - 1.0, fill);
+}
+void MenuStroke(double ax, double ay, double bx, double by, double width, Rgb c) {
+    FillShape(std::min(ax, bx) - width, std::min(ay, by) - width, std::max(ax, bx) + width, std::max(ay, by) + width,
+        [=](double px, double py) { return SdSegment(px, py, ax, ay, bx, by, width / 2.0); }, Solid(c));
+}
+void MenuChevron(double cx, double cy, bool up, Rgb c) {
+    const double d = up ? -2.5 : 2.5;
+    MenuStroke(cx - 5, cy - d, cx, cy + d, 2.0, c);
+    MenuStroke(cx, cy + d, cx + 5, cy - d, 2.0, c);
+}
+void MenuTick(double x, double y, double size, Rgb c) {
+    MenuStroke(x, y + 0.52 * size, x + 0.38 * size, y + 0.88 * size, 2.2, c);
+    MenuStroke(x + 0.38 * size, y + 0.88 * size, x + size, y + 0.12 * size, 2.2, c);
+}
+void MenuLabel(HDC dc, const wchar_t* text, RECT r) {
+    const int previous = SetTextCharacterExtra(dc, 1);
+    DrawTextIn(dc, g_fonts.menuSmall, Ref(kMenuMuted), MenuUpper(text).c_str(), r, DT_LEFT | DT_END_ELLIPSIS);
+    SetTextCharacterExtra(dc, previous);
+}
+
+// Renders the whole settings window into g_menuCanvas.
+void RenderMenu() {
+    constexpr int W = kOpacityMenuWidth, H = kOpacityMenuHeight;
+    if (!CreateCanvas(g_menuCanvas, W, H)) return;
+    TargetScope scope(g_menuCanvas.pixels, W, H);
+    HDC dc = g_menuCanvas.dc;
+    std::fill(g_menuCanvas.pixels, g_menuCanvas.pixels + static_cast<size_t>(W) * H, Pack(kMenuGround));
+
+    // --- shapes ---
+    MenuFill(0, 0, W, 1, 0, kMenuLine);
+    MenuFill(0, H - 1, W, H, 0, kMenuLine);
+    MenuFill(0, 0, 1, H, 0, kMenuLine);
+    MenuFill(W - 1, 0, W, H, 0, kMenuLine);
+    MenuFill(kMenuPad, 22, kMenuPad + 8, 50, 2, kMenuYellow);  // accent bar next to the title
+    MenuFill(0, kMenuHeaderHeight - 1, W, kMenuHeaderHeight, 0, kMenuLine);
+    const RECT badge = MenuBadgeRect();
+    MenuBox(badge, 6, kMenuYellow, kMenuGround);
+    const RECT close = MenuCloseRect();
+    if (g_menuHot == kHitClose) MenuFill(close, 8, kMenuHover);
+    {
+        const double cx = (close.left + close.right) / 2.0, cy = (close.top + close.bottom) / 2.0;
+        MenuStroke(cx - 7, cy - 7, cx + 7, cy + 7, 2.0, kMenuText);
+        MenuStroke(cx + 7, cy - 7, cx - 7, cy + 7, 2.0, kMenuText);
+    }
+
+    // Transparency slider.
+    const RECT slider = MenuSliderRect();
+    const double trackL = slider.left + 10.0, trackR = slider.right - 10.0;
+    const double trackY = (slider.top + slider.bottom) / 2.0;
+    const double thumbX = trackL + (trackR - trackL) * g_transparency / static_cast<double>(kMaxTransparency);
+    MenuFill(trackL - 3, trackY - 3, trackR + 3, trackY + 3, 3, kMenuBorder);
+    MenuFill(trackL - 3, trackY - 3, thumbX + 3, trackY + 3, 3, kMenuYellow);
+    const double thumbR = g_menuSliding || g_menuHot == kHitSlider ? 10.5 : 9.0;
+    FillShape(thumbX - thumbR - 1, trackY - thumbR - 1, thumbX + thumbR + 1, trackY + thumbR + 1,
+        [=](double px, double py) { return SdCircle(px, py, thumbX, trackY, thumbR); }, Solid(kMenuYellow));
+    FillShape(thumbX - 4, trackY - 4, thumbX + 4, trackY + 4,
+        [=](double px, double py) { return SdCircle(px, py, thumbX, trackY, 3.0); }, Solid(kMenuInk));
+
+    // Drop-downs.
+    for (int f = 0; f < kFieldCount; ++f) {
+        const RECT box = MenuFieldRect(f);
+        const bool open = g_menuOpen == f;
+        MenuBox(box, 10, open || g_menuHot == kHitField + f ? kMenuYellow : kMenuBorder, kMenuField);
+        MenuChevron(box.right - 22, (box.top + box.bottom) / 2.0, open, kMenuYellow);
+    }
+
+    // Checkboxes.
+    for (int c = 0; c < kCheckCount; ++c) {
+        const RECT row = MenuCheckRect(c);
+        const int top = (row.top + row.bottom) / 2 - 10;
+        const RECT box{row.left, top, row.left + 20, top + 20};
+        if (*MenuCheckFlag(c)) {
+            MenuFill(box, 4, g_menuHot == kHitCheck + c ? kMenuYellowHot : kMenuYellow);
+            MenuTick(box.left + 4.0, box.top + 4.0, 12.0, kMenuInk);
+        } else {
+            MenuBox(box, 4, g_menuHot == kHitCheck + c ? kMenuYellow : kMenuMuted, kMenuField);
+        }
+    }
+
+    // Preview tiles: speed limit, speed and distance left in the chosen units.
+    constexpr int tileTop = 420, tileBottom = 516, tileGap = 8;
+    constexpr int tileW = (kMenuColumnWidth - 2 * tileGap) / 3;
+    for (int k = 0; k < 3; ++k) {
+        const int l = kMenuRightX + k * (tileW + tileGap);
+        MenuBox(RECT{l, tileTop, l + tileW, tileBottom}, 10, kMenuLine, kMenuField);
+    }
+    const double ringX = kMenuRightX + tileW / 2.0, ringY = tileTop + 38.0;
+    FillShape(ringX - 26, ringY - 26, ringX + 26, ringY + 26,
+        [=](double px, double py) { return std::abs(SdCircle(px, py, ringX, ringY, 21.0)) - 2.5; }, Solid(kMenuYellow));
+
+    // Footer.
+    MenuFill(0, kMenuFooterTop, W, kMenuFooterTop + 1, 0, kMenuLine);
+    const RECT done = MenuDoneRect();
+    MenuFill(done, 10, g_menuHot == kHitDone ? kMenuYellowHot : kMenuYellow);
+    GdiFlush();
+
+    // --- text ---
+    DrawTextIn(dc, g_fonts.menuTitle, Ref(kMenuText), MenuUpper(g_txt->settingsTitle).c_str(),
+        RECT{kMenuPad + 22, 14, badge.left - 12, 38}, DT_LEFT | DT_END_ELLIPSIS);
+    DrawTextIn(dc, g_fonts.menuHint, Ref(kMenuMuted), kVersionTitle, RECT{kMenuPad + 22, 38, badge.left - 12, 58}, DT_LEFT | DT_END_ELLIPSIS);
+    DrawTextIn(dc, g_fonts.menuSmall, Ref(kMenuYellow), L"CTRL+F12", badge, DT_CENTER);
+
+    MenuLabel(dc, g_txt->transparencyTitle, RECT{kMenuPad, 88, kMenuPad + kMenuColumnWidth - 80, 112});
+    wchar_t amount[16]{};
+    _snwprintf_s(amount, _countof(amount), _TRUNCATE, L"%d %%", g_transparency);
+    DrawTextIn(dc, g_fonts.menuTitle, Ref(kMenuYellow), amount, RECT{kMenuPad + kMenuColumnWidth - 80, 86, kMenuPad + kMenuColumnWidth, 114}, DT_RIGHT);
+
+    for (int f = 0; f < kFieldCount; ++f) {
+        const RECT box = MenuFieldRect(f);
+        MenuLabel(dc, MenuFieldLabel(f), RECT{box.left, box.top - 26, box.right, box.top - 6});
+        DrawTextIn(dc, g_fonts.menuLabel, Ref(kMenuText), MenuOptionText(f, MenuSelected(f)),
+            RECT{box.left + 16, box.top, box.right - 40, box.bottom}, DT_LEFT | DT_END_ELLIPSIS);
+    }
+
+    MenuLabel(dc, g_txt->showTitle, RECT{kMenuRightX, 88, kMenuRightX + kMenuColumnWidth, 112});
+    MenuLabel(dc, g_txt->separateTitle, RECT{kMenuRightX, 262, kMenuRightX + kMenuColumnWidth, 286});
+    MenuLabel(dc, g_txt->preview, RECT{kMenuRightX, 392, kMenuRightX + kMenuColumnWidth, 414});
+    for (int c = 0; c < kCheckCount; ++c) {
+        const RECT row = MenuCheckRect(c);
+        DrawTextIn(dc, g_fonts.menuLabel, Ref(kMenuText), MenuCheckText(c), RECT{row.left + 32, row.top, row.right, row.bottom},
+            DT_LEFT | DT_END_ELLIPSIS);
+    }
+
+    // Live preview values (the game's current values, or "--").
+    wchar_t limitText[16] = L"--", speedText[16] = L"--", distanceText[16] = L"--";
+    const long limit = g_hasSpeedLimit.load() ? std::lround(SpeedInUnits(g_speedLimitMps.load())) : 0;
+    if (limit > 0) _snwprintf_s(limitText, _countof(limitText), _TRUNCATE, L"%ld", limit);
+    if (g_running.load())
+        _snwprintf_s(speedText, _countof(speedText), _TRUNCATE, L"%ld", std::lround(SpeedInUnits(std::abs(g_speedMps.load()))));
+    if (g_hasDistance.load() && g_hasRoute.load())
+        _snwprintf_s(distanceText, _countof(distanceText), _TRUNCATE, L"%.0f", DistanceInUnits(g_distanceMeters.load()));
+    const int ix = static_cast<int>(ringX), iy = static_cast<int>(ringY);
+    DrawTextIn(dc, limit >= 100 ? g_fonts.limitWide : g_fonts.limit, Ref(kMenuText), limitText, RECT{ix - 20, iy - 13, ix + 20, iy + 14}, DT_CENTER);
+    const wchar_t* values[3] = {nullptr, speedText, distanceText};
+    const wchar_t* unitTexts[3] = {SpeedUnitText(), SpeedUnitText(), DistanceUnitText()};
+    for (int k = 0; k < 3; ++k) {
+        const int l = kMenuRightX + k * (tileW + tileGap);
+        if (values[k])
+            DrawTextIn(dc, g_fonts.menuBig, Ref(k == 1 ? kMenuYellow : kMenuText), values[k], RECT{l, tileTop + 14, l + tileW, tileTop + 62}, DT_CENTER);
+        DrawTextIn(dc, g_fonts.menuHint, Ref(kMenuMuted), unitTexts[k], RECT{l, tileTop + 66, l + tileW, tileTop + 88}, DT_CENTER);
+    }
+
+    DrawTextIn(dc, g_fonts.menuHint, Ref(kMenuMuted), g_txt->moveHint, RECT{kMenuPad, kMenuFooterTop + 14, done.left - 16, kMenuFooterTop + 58},
+        DT_LEFT | DT_END_ELLIPSIS);
+    {
+        const int previous = SetTextCharacterExtra(dc, 1);
+        DrawTextIn(dc, g_fonts.menuValue, Ref(kMenuInk), MenuUpper(g_txt->done).c_str(), done, DT_CENTER);
+        SetTextCharacterExtra(dc, previous);
+    }
+
+    // --- the open drop-down list, above everything ---
+    if (g_menuOpen >= 0) {
+        GdiFlush();
+        const RECT list = MenuListRect(g_menuOpen);
+        FillShape(list.left - 14, list.top - 8, list.right + 14, list.bottom + 22,
+            [=](double px, double py) { return SdRoundRect(px, py, list.left, list.top + 4, list.right, list.bottom + 4, 10); },
+            Solid(kMenuInk), 0.6, 12.0);
+        MenuBox(list, 10, kMenuYellow, kMenuField);
+        const int selected = MenuSelected(g_menuOpen);
+        for (int i = 0; i < MenuOptionCount(g_menuOpen); ++i) {
+            const RECT o = MenuOptionRect(g_menuOpen, i);
+            if (i == selected) {
+                MenuFill(o, 7, kMenuYellow);
+                MenuTick(o.right - 26.0, (o.top + o.bottom) / 2.0 - 6.0, 12.0, kMenuInk);
+            } else if (g_menuHot == kHitOption + i) {
+                MenuFill(o, 7, kMenuHover);
+            }
+        }
+        GdiFlush();
+        for (int i = 0; i < MenuOptionCount(g_menuOpen); ++i) {
+            const RECT o = MenuOptionRect(g_menuOpen, i);
+            DrawTextIn(dc, i == selected ? g_fonts.menuValue : g_fonts.menuLabel, Ref(i == selected ? kMenuInk : kMenuText),
+                MenuOptionText(g_menuOpen, i), RECT{o.left + 12, o.top, o.right - 36, o.bottom}, DT_LEFT | DT_END_ELLIPSIS);
+        }
+    }
+    GdiFlush();
 }
 
 // Switches the user interface language: panels, cards and this settings window.
 void ApplyLanguage(int language) {
     g_language = std::clamp(language, 0, kLanguageCount - 1);
     g_txt = &kTexts[g_language];
-    if (g_gCheck) SetWindowTextW(g_gCheck, g_txt->gMeterSeparate);
-    if (g_routeCheck) SetWindowTextW(g_routeCheck, g_txt->routeSeparate);
-    FillThemeCombo();
     if (g_opacityMenu) {
         SetWindowTextW(g_opacityMenu, (std::wstring(kVersionTitle) + L" - " + g_txt->settingsTitle).c_str());
-        InvalidateRect(g_opacityMenu, nullptr, TRUE);
+        InvalidateRect(g_opacityMenu, nullptr, FALSE);
     }
     g_panelBase.clear();
     g_routeBase.clear();
     PresentAll();
 }
 
-HWND CreateCheckbox(HWND parent, int id, const wchar_t* text, int y, bool checked) {
-    HWND box = CreateWindowExW(0, L"BUTTON", text, WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX,
-        16, y, kOpacityMenuWidth - 32, 26, parent, reinterpret_cast<HMENU>(static_cast<intptr_t>(id)), g_module, nullptr);
-    if (box) {
-        // A themed checkbox ignores the WM_CTLCOLORBTN text colour (dark label on the dark menu);
-        // without the theme it draws the label in our colour.
-        SetWindowTheme(box, L"", L"");
-        SendMessageW(box, WM_SETFONT, reinterpret_cast<WPARAM>(g_fonts.menuLabel), TRUE);
-        SendMessageW(box, BM_SETCHECK, checked ? BST_CHECKED : BST_UNCHECKED, 0);
+void MenuChoose(int field, int option) {
+    if (field == kFieldTheme) {
+        ApplyTheme(option == 1);
+        SaveTheme();
+    } else if (field == kFieldLanguage) {
+        ApplyLanguage(option);
+        SaveTheme();  // also saves the language
+    } else {
+        g_useMph = option == 1;
+        SaveUnits();
+        g_panelBase.clear();
+        g_routeBase.clear();
+        PresentAll();
     }
-    return box;
+}
+
+void MenuSetTransparencyAt(HWND hwnd, int x) {
+    const RECT slider = MenuSliderRect();
+    const double trackL = slider.left + 10.0, trackR = slider.right - 10.0;
+    const int value = std::clamp(static_cast<int>(std::lround((x - trackL) / (trackR - trackL) * kMaxTransparency)), 0, kMaxTransparency);
+    if (value == g_transparency) return;
+    g_transparency = value;
+    ApplyWindowTransparency();
+    InvalidateRect(hwnd, nullptr, FALSE);
+}
+
+void MenuEndSlide() {
+    if (!g_menuSliding) return;
+    g_menuSliding = false;
+    SaveTransparency();
 }
 
 LRESULT CALLBACK OpacityMenuProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
-    case WM_CREATE:
-        g_opacitySlider = CreateWindowExW(0, TRACKBAR_CLASSW, L"",
-            WS_CHILD | WS_VISIBLE | TBS_HORZ | TBS_NOTICKS,
-            152, 54, 160, 30, hwnd, reinterpret_cast<HMENU>(static_cast<intptr_t>(1)), g_module, nullptr);
-        if (g_opacitySlider) {
-            SendMessageW(g_opacitySlider, TBM_SETRANGE, TRUE, MAKELONG(0, kMaxTransparency));
-            SendMessageW(g_opacitySlider, TBM_SETPOS, TRUE, g_transparency);
-        }
-        // Background theme drop-down.
-        g_themeCombo = CreateWindowExW(0, L"COMBOBOX", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST,
-            152, 96, kOpacityMenuWidth - 168, 120, hwnd, reinterpret_cast<HMENU>(static_cast<intptr_t>(kThemeComboId)), g_module, nullptr);
-        if (g_themeCombo) {
-            SendMessageW(g_themeCombo, WM_SETFONT, reinterpret_cast<WPARAM>(g_fonts.menuLabel), TRUE);
-            FillThemeCombo();
-        }
-        // Language drop-down: every language is listed under its own name.
-        g_languageCombo = CreateWindowExW(0, L"COMBOBOX", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST,
-            152, 132, kOpacityMenuWidth - 168, 200, hwnd, reinterpret_cast<HMENU>(static_cast<intptr_t>(kLanguageComboId)), g_module, nullptr);
-        if (g_languageCombo) {
-            SendMessageW(g_languageCombo, WM_SETFONT, reinterpret_cast<WPARAM>(g_fonts.menuLabel), TRUE);
-            for (const UiText& text : kTexts)
-                SendMessageW(g_languageCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(text.languageName));
-            SendMessageW(g_languageCombo, CB_SETCURSEL, g_language, 0);
-        }
-        g_gCheck = CreateCheckbox(hwnd, kGCheckId, g_txt->gMeterSeparate, 212, g_gmeterSeparate);
-        g_routeCheck = CreateCheckbox(hwnd, kRouteCheckId, g_txt->routeSeparate, 244, g_routeSeparate);
-        return 0;
-    case WM_ERASEBKGND:
-        return 1;
-    case WM_CTLCOLORSTATIC:
-    case WM_CTLCOLORBTN: {
-        // Dark background and white text for the checkboxes and the slider.
-        HDC dc = reinterpret_cast<HDC>(wParam);
-        SetTextColor(dc, RGB(255, 255, 255));
-        SetBkColor(dc, kMenuBackground);
-        return reinterpret_cast<LRESULT>(g_menuBrush ? g_menuBrush : GetStockObject(BLACK_BRUSH));
+    case WM_NCHITTEST: {
+        const LRESULT hit = DefWindowProcW(hwnd, msg, wParam, lParam);
+        if (hit != HTCLIENT) return hit;
+        POINT p{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+        ScreenToClient(hwnd, &p);
+        // The header (except the close button) moves the window.
+        if (p.y < kMenuHeaderHeight && g_menuOpen < 0 && !InRect(MenuCloseRect(), p.x, p.y)) return HTCAPTION;
+        return HTCLIENT;
     }
-    case WM_COMMAND:
-        if (HIWORD(wParam) == CBN_SELCHANGE && LOWORD(wParam) == kThemeComboId) {
-            const LRESULT selection = SendMessageW(reinterpret_cast<HWND>(lParam), CB_GETCURSEL, 0, 0);
-            if (selection != CB_ERR) {
-                ApplyTheme(selection == 1);
-                SaveTheme();
-            }
+    case WM_MOUSEMOVE: {
+        const int x = GET_X_LPARAM(lParam), y = GET_Y_LPARAM(lParam);
+        if (g_menuSliding) MenuSetTransparencyAt(hwnd, x);
+        if (!g_menuTracking) {
+            TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, hwnd, 0};
+            g_menuTracking = TrackMouseEvent(&track) != FALSE;
+        }
+        const int hot = g_menuSliding ? kHitSlider : MenuHitTest(x, y);
+        if (hot != g_menuHot) {
+            g_menuHot = hot;
+            InvalidateRect(hwnd, nullptr, FALSE);
+        }
+        return 0;
+    }
+    case WM_MOUSELEAVE:
+        g_menuTracking = false;
+        if (g_menuHot != kHitNone && !g_menuSliding) {
+            g_menuHot = kHitNone;
+            InvalidateRect(hwnd, nullptr, FALSE);
+        }
+        return 0;
+    case WM_LBUTTONDOWN: {
+        const int x = GET_X_LPARAM(lParam), y = GET_Y_LPARAM(lParam);
+        const int hit = MenuHitTest(x, y);
+        if (g_menuOpen >= 0) {
+            // A click while a list is open picks an option or closes the list.
+            const int open = g_menuOpen;
+            if (hit == kHitList) return 0;
+            g_menuOpen = -1;
+            if (hit >= kHitOption) MenuChoose(open, hit - kHitOption);
+            else if (hit >= kHitField && hit < kHitField + kFieldCount && hit - kHitField != open) g_menuOpen = hit - kHitField;
+            InvalidateRect(hwnd, nullptr, FALSE);
             return 0;
         }
-        if (HIWORD(wParam) == CBN_SELCHANGE && LOWORD(wParam) == kLanguageComboId) {
-            const LRESULT selection = SendMessageW(reinterpret_cast<HWND>(lParam), CB_GETCURSEL, 0, 0);
-            if (selection != CB_ERR) {
-                ApplyLanguage(static_cast<int>(selection));
-                SaveTheme();  // also saves the language
-            }
-            return 0;
-        }
-        if (HIWORD(wParam) == BN_CLICKED && (LOWORD(wParam) == kGCheckId || LOWORD(wParam) == kRouteCheckId)) {
-            const bool checked = SendMessageW(reinterpret_cast<HWND>(lParam), BM_GETCHECK, 0, 0) == BST_CHECKED;
-            if (LOWORD(wParam) == kGCheckId) g_gmeterSeparate = checked;
-            else g_routeSeparate = checked;
+        if (hit == kHitClose || hit == kHitDone) {
+            ShowWindow(hwnd, SW_HIDE);
+        } else if (hit == kHitSlider) {
+            g_menuSliding = true;
+            SetCapture(hwnd);
+            MenuSetTransparencyAt(hwnd, x);
+        } else if (hit >= kHitField && hit < kHitField + kFieldCount) {
+            g_menuOpen = hit - kHitField;
+        } else if (hit >= kHitCheck && hit < kHitCheck + kCheckCount) {
+            bool* flag = MenuCheckFlag(hit - kHitCheck);
+            *flag = !*flag;
             SaveLayout();
             ApplyLayout();
+            SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);  // above newly shown cards
+        }
+        InvalidateRect(hwnd, nullptr, FALSE);
+        return 0;
+    }
+    case WM_LBUTTONUP:
+        if (g_menuSliding) {
+            ReleaseCapture();  // WM_CAPTURECHANGED ends the slide
+            MenuEndSlide();
+            InvalidateRect(hwnd, nullptr, FALSE);
+        }
+        return 0;
+    case WM_CAPTURECHANGED:
+        MenuEndSlide();
+        return 0;
+    case WM_KEYDOWN:
+        if (wParam == VK_ESCAPE) {
+            if (g_menuOpen >= 0) g_menuOpen = -1;
+            else ShowWindow(hwnd, SW_HIDE);
+            InvalidateRect(hwnd, nullptr, FALSE);
             return 0;
         }
         break;
-    case WM_HSCROLL:
-        if (reinterpret_cast<HWND>(lParam) == g_opacitySlider) {
-            g_transparency = std::clamp(static_cast<int>(SendMessageW(g_opacitySlider, TBM_GETPOS, 0, 0)), 0, kMaxTransparency);
-            ApplyWindowTransparency();
-            InvalidateRect(hwnd, nullptr, TRUE);
-            if (LOWORD(wParam) == TB_ENDTRACK) SaveTransparency();
-            return 0;
+    case WM_ACTIVATE:
+        if (LOWORD(wParam) == WA_INACTIVE && g_menuOpen >= 0) {
+            g_menuOpen = -1;
+            InvalidateRect(hwnd, nullptr, FALSE);
         }
         break;
+    case WM_ERASEBKGND:
+        return 1;
     case WM_PAINT: {
         PAINTSTRUCT ps{};
         HDC dc = BeginPaint(hwnd, &ps);
-        RECT client{};
-        GetClientRect(hwnd, &client);
-        DrawOpacityMenu(dc, client);
+        RenderMenu();
+        if (g_menuCanvas.dc) BitBlt(dc, 0, 0, kOpacityMenuWidth, kOpacityMenuHeight, g_menuCanvas.dc, 0, 0, SRCCOPY);
         EndPaint(hwnd, &ps);
         return 0;
     }
     case WM_CLOSE:
         ShowWindow(hwnd, SW_HIDE);
+        return 0;
+    case WM_DESTROY:
+        DestroyCanvas(g_menuCanvas);
         return 0;
     }
     return DefWindowProcW(hwnd, msg, wParam, lParam);
@@ -2337,14 +2713,14 @@ void ToggleOpacityMenu() {
         target.right = GetSystemMetrics(SM_CXSCREEN);
         target.bottom = GetSystemMetrics(SM_CYSCREEN);
     }
-    RECT outer{0, 0, kOpacityMenuWidth, kOpacityMenuHeight};
-    AdjustWindowRectEx(&outer, WS_POPUP | WS_CAPTION | WS_SYSMENU, FALSE, WS_EX_TOPMOST | WS_EX_TOOLWINDOW);
-    const int width = outer.right - outer.left, height = outer.bottom - outer.top;
-    const int x = target.left + ((target.right - target.left) - width) / 2;
-    const int y = target.top + ((target.bottom - target.top) - height) / 2;
-    SetWindowPos(g_opacityMenu, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    // Centred on the game window, but never above or left of it.
+    const int x = std::max(static_cast<int>(target.left), static_cast<int>(target.left + ((target.right - target.left) - kOpacityMenuWidth) / 2));
+    const int y = std::max(static_cast<int>(target.top), static_cast<int>(target.top + ((target.bottom - target.top) - kOpacityMenuHeight) / 2));
+    g_menuOpen = -1;
+    g_menuHot = kHitNone;
+    SetWindowPos(g_opacityMenu, HWND_TOPMOST, x, y, kOpacityMenuWidth, kOpacityMenuHeight, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     ShowWindow(g_opacityMenu, SW_SHOWNOACTIVATE);
-    InvalidateRect(g_opacityMenu, nullptr, TRUE);
+    InvalidateRect(g_opacityMenu, nullptr, FALSE);
 }
 
 // ---------------------------------------------------------------------------
@@ -2399,6 +2775,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             // when running, already presents more often and picks up the new values).
             if (!g_overlayVisible && !g_dragMode) return 0;
             UpdateGMeter();
+            if (!g_showGMeter) return 0;
             if (!g_glowTimerRunning) PresentAll(false, g_gmeterSeparate);
             return 0;
         }
@@ -2406,6 +2783,11 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         // Safety net: if a lamp change was missed, the glow animation catches up here.
         if (!g_glowTimerRunning && !GlowSettled()) StartGlowAnimation(hwnd);
         PresentAll();
+        // The settings window shows live preview values and stays above the panels.
+        if (g_opacityMenu && IsWindowVisible(g_opacityMenu)) {
+            SetWindowPos(g_opacityMenu, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            InvalidateRect(g_opacityMenu, nullptr, FALSE);
+        }
         return 0;
     case kGlowMessage:
         StartGlowAnimation(hwnd);
@@ -2439,11 +2821,6 @@ void WindowMain() {
     LoadSettings();
     CreateFonts();
     LoadPanelAssets();
-    g_menuBrush = CreateSolidBrush(kMenuBackground);
-    INITCOMMONCONTROLSEX controls{};
-    controls.dwSize = sizeof(controls);
-    controls.dwICC = ICC_BAR_CLASSES;
-    InitCommonControlsEx(&controls);
 
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
@@ -2470,20 +2847,21 @@ void WindowMain() {
     menuClass.lpfnWndProc = OpacityMenuProc;
     menuClass.lpszClassName = L"HaulETASimpleOpacityMenu01";
     menuClass.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    menuClass.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
     const bool menuClassRegistered = RegisterClassExW(&menuClass) != 0;
 
     g_gameWindow = FindGameWindow();
     const std::wstring panelTitle = std::wstring(kVersionTitle) + L" - Kombinált panel";
     const std::wstring menuTitle = std::wstring(kVersionTitle) + L" - " + g_txt->settingsTitle;
     if (menuClassRegistered) {
-        // Client area is kOpacityMenuWidth x kOpacityMenuHeight; grow the outer size for the caption.
-        RECT outer{0, 0, kOpacityMenuWidth, kOpacityMenuHeight};
-        AdjustWindowRectEx(&outer, WS_POPUP | WS_CAPTION | WS_SYSMENU, FALSE, WS_EX_TOPMOST | WS_EX_TOOLWINDOW);
+        // Borderless: the plugin draws the whole window, including its header (drag) and close button.
         g_opacityMenu = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
             menuClass.lpszClassName, menuTitle.c_str(),
-            WS_POPUP | WS_CAPTION | WS_SYSMENU, CW_USEDEFAULT, CW_USEDEFAULT,
-            outer.right - outer.left, outer.bottom - outer.top, nullptr, nullptr, g_module, nullptr);
+            WS_POPUP, CW_USEDEFAULT, CW_USEDEFAULT,
+            kOpacityMenuWidth, kOpacityMenuHeight, nullptr, nullptr, g_module, nullptr);
+        if (g_opacityMenu) {
+            const DWORD roundCorners = 2;  // DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND (Windows 11)
+            DwmSetWindowAttribute(g_opacityMenu, 33, &roundCorners, sizeof(roundCorners));
+        }
     }
 
     constexpr DWORD kLayeredStyle = WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
@@ -2523,16 +2901,9 @@ void WindowMain() {
         DestroyWindow(g_opacityMenu);
         g_opacityMenu = nullptr;
     }
-    g_opacitySlider = nullptr;
-    g_gCheck = nullptr;
-    g_routeCheck = nullptr;
-    g_themeCombo = nullptr;
-    g_languageCombo = nullptr;
     if (menuClassRegistered) UnregisterClassW(menuClass.lpszClassName, g_module);
     if (cardClassRegistered) UnregisterClassW(cardClass.lpszClassName, g_module);
     UnregisterClassW(wc.lpszClassName, g_module);
-    if (g_menuBrush) DeleteObject(g_menuBrush);
-    g_menuBrush = nullptr;
     DestroyCanvas();
     CloseGameLog();
     DestroyFonts();
